@@ -280,6 +280,40 @@ Return the list of added files, or nil if =chezmoi add= failed."
 		 (string-join files ", "))
 	nil))))
 
+(defvar chezmoi--merge-procs nil
+  "List of active chezmoi merge processes.")
+
+;;;###autoload
+(defun chezmoi-merge (file)
+  "Run `chezmoi merge' on FILE.
+Requires chezmoi to be configured with an external merge tool."
+  (interactive
+   (list (chezmoi--completing-read "Select a dotfile to merge: "
+                                   (chezmoi-changed-files)
+                                   'project-file)))
+  (when (file-exists-p file)
+    (push (start-process-shell-command
+           "chezmoi" nil
+           (format "%s merge %s"
+                   chezmoi-command (shell-quote-argument file)))
+          chezmoi--merge-procs)))
+
+;;;###autoload
+(defun chezmoi-merge-all ()
+  "Run `chezmoi merge-all'."
+  (interactive)
+  (push (start-process-shell-command
+         "chezmoi" nil (format "%s merge-all" chezmoi-command))
+        chezmoi--merge-procs))
+
+;;;###autoload
+(defun chezmoi-merge-quit ()
+  "Kill all chezmoi merge processes started by `chezmoi-merge'."
+  (interactive)
+  (dolist (process chezmoi--merge-procs)
+    (kill-process process))
+  (setq chezmoi--merge-procs nil))
+
 (defun chezmoi--completing-read (prompt choices category)
   "Completing read with meta data.
 PROMPT, CHOICES, and CATEGORY are passed to `complete-with-action'."
