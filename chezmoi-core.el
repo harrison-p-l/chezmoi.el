@@ -47,6 +47,13 @@
   :type '(string)
   :group 'chezmoi)
 
+(defcustom chezmoi-mode-overwrite-destination nil
+  "Always sync the target file when saving a chezmoi source buffer.
+When non-nil, `chezmoi-mode' attaches `chezmoi-write' to `after-save-hook'
+even if the target has changed outside Emacs."
+  :type '(boolean)
+  :group 'chezmoi)
+
 (defvar chezmoi-command-error-regex "chezmoi:"
   "Regex for detecting if chezmoi has encountered an error.")
 
