@@ -38,6 +38,13 @@
   :type '(boolean)
   :group 'chezmoi)
 
+(defcustom chezmoi-ediff-template-use-ediff3 nil
+  "Use `ediff3' for template files to show the rendered value.
+When nil, template values are shown inline via an `ediff-get-region-contents'
+override, which is the default."
+  :type '(boolean)
+  :group 'chezmoi)
+
 (defvar-local chezmoi-ediff--source-file nil
   "Current ediff source-file.")
 
@@ -108,6 +115,52 @@ N, BUF-TYPE, CTRL-BUF, START, and END are all passed to `ediff'."
   "Remove the `ediff-get-region-contents' override when ediff quits."
   (advice-remove 'ediff-get-region-contents #'chezmoi-ediff--ediff-get-region-contents))
 
+(defun chezmoi-ediff--template-buffer (template-file)
+  "Return a buffer with TEMPLATE-FILE rendered by chezmoi."
+  (let ((buf (get-buffer-create (generate-new-buffer-name template-file))))
+    (with-current-buffer buf
+      (insert (chezmoi-template-execute
+               (with-temp-buffer
+                 (insert-file-contents template-file)
+                 (buffer-string)))))
+    buf))
+
+(defun chezmoi--get-ancestor (source-file)
+  "Return the ancestor of SOURCE-FILE from git HEAD as a temporary file."
+  (let* ((root (file-name-as-directory
+                (car (chezmoi--dispatch "source-path"))))
+         (relative (file-relative-name source-file root))
+         (rev (string-trim
+               (shell-command-to-string
+                (format "git -C %s rev-parse --short HEAD"
+                        (shell-quote-argument root)))))
+         (temp-name (expand-file-name relative
+                                      (expand-file-name rev temporary-file-directory))))
+    (make-directory (file-name-directory temp-name) t)
+    (with-temp-file temp-name
+      (insert (shell-command-to-string
+               (format "git -C %s show %s"
+                       (shell-quote-argument root)
+                       (shell-quote-argument (concat rev ":" relative))))))
+    temp-name))
+
+;;;###autoload
+(defun chezmoi-ediff-merge (file)
+  "Start an `ediff-merge-with-ancestor' session of FILE.
+Merge source, target and ancestor.  Does not run =chezmoi merge=."
+  (interactive (list (buffer-file-name)))
+  (let* ((target (chezmoi-target-file-p file))
+         (source-file (if target (chezmoi-source-file file) file))
+         (target-file (if target file (chezmoi-target-file file))))
+    (unless (and source-file target-file)
+      (user-error "Could not find source and target files for %s" file))
+    (ediff-merge-buffers-with-ancestor
+     (if (chezmoi--template-file-p source-file)
+         (chezmoi-ediff--template-buffer source-file)
+       (find-file source-file))
+     (find-file-noselect target-file)
+     (find-file-noselect (chezmoi--get-ancestor source-file)))))
+
 ;;;###autoload
 (defun chezmoi-ediff (file)
   "Choose a FILE to merge with its source using `ediff'.
@@ -117,11 +170,20 @@ Note: Does not run =chezmoi merge=."
 				   (chezmoi-changed-files)
 				   'project-file)))
   (let* ((source-file (chezmoi-find file)))
-    (advice-add 'ediff-get-region-contents :override #'chezmoi-ediff--ediff-get-region-contents)
-    (setq chezmoi-ediff--source-file source-file)
-    (chezmoi-ediff--ediff-files source-file file)
-    (add-hook 'ediff-cleanup-hook #'chezmoi-ediff--ediff-cleanup-hook nil t)
-    (add-hook 'ediff-quit-hook #'chezmoi-ediff--ediff-quit-hook nil t)))
+    (if (and chezmoi-ediff-template-use-ediff3
+             (chezmoi--template-file-p source-file))
+        (let ((temp (make-temp-file (file-name-nondirectory file))))
+          (with-temp-file temp
+            (insert (chezmoi-template-execute
+                     (with-temp-buffer
+                       (insert-file-contents source-file)
+                       (buffer-string)))))
+          (ediff3 temp file source-file))
+      (advice-add 'ediff-get-region-contents :override #'chezmoi-ediff--ediff-get-region-contents)
+      (setq chezmoi-ediff--source-file source-file)
+      (chezmoi-ediff--ediff-files source-file file)
+      (add-hook 'ediff-cleanup-hook #'chezmoi-ediff--ediff-cleanup-hook nil t)
+      (add-hook 'ediff-quit-hook #'chezmoi-ediff--ediff-quit-hook nil t))))
 
 (provide 'chezmoi-ediff)
 ;;; chezmoi-ediff.el ends here
