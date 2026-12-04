@@ -44,4 +44,35 @@
       (chezmoi-dired-add-marked-files))
     (should-not messages)))
 
+(defvar chezmoi-dired-test--commands nil
+  "Commands captured by the Dired tests.")
+
+(ert-deftest chezmoi-dired-add-passes-encrypt ()
+  "A prefix argument adds `--encrypt' to chezmoi add."
+  (setq chezmoi-dired-test--commands nil)
+  (let ((chezmoi-command-runner
+         (lambda (command)
+           (push command chezmoi-dired-test--commands)
+           (make-chezmoi--command-result :status 0 :output ""))))
+    (cl-letf (((symbol-function 'dired-get-marked-files)
+               (lambda () '("/tmp/good"))))
+      (chezmoi-dired-add-marked-files t))
+    (should (string-match-p "add --encrypt /tmp/good"
+                            (car chezmoi-dired-test--commands)))))
+
+(ert-deftest chezmoi-dired-re-add-marked-files ()
+  "Re-add runs chezmoi re-add without `--encrypt'."
+  (setq chezmoi-dired-test--commands nil)
+  (let ((chezmoi-command-runner
+         (lambda (command)
+           (push command chezmoi-dired-test--commands)
+           (make-chezmoi--command-result :status 0 :output ""))))
+    (cl-letf (((symbol-function 'dired-get-marked-files)
+               (lambda () '("/tmp/good"))))
+      (chezmoi-dired-re-add-marked-files))
+    (should (string-match-p "re-add /tmp/good"
+                            (car chezmoi-dired-test--commands)))
+    (should-not (string-match-p "--encrypt"
+                                (car chezmoi-dired-test--commands)))))
+
 ;;; chezmoi-dired-test.el ends here

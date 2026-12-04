@@ -33,28 +33,46 @@
 (require 'dired)
 (require 'chezmoi)
 
-;;;###autoload
-(defun chezmoi-dired-add-marked-files ()
-  "Add files marked in Dired to source state."
-  (interactive)
+(defun chezmoi-dired--report-failures (command failures)
+  "Report FAILURES from chezmoi COMMAND in a dedicated buffer."
+  (let ((b (get-buffer-create (format "*chezmoi-dired-%s*" command))))
+    (with-current-buffer b
+      (erase-buffer)
+      (dolist (failure (nreverse failures))
+        (insert (format "%s:\n%s\n" (car failure) (cdr failure)))))
+    (display-buffer b)
+    (message "chezmoi %s failed for %d file(s); see %s"
+             command (length failures) (buffer-name b))))
+
+(defun chezmoi-dired--modify-marked (command &optional encrypt)
+  "Run chezmoi COMMAND on files marked in Dired.
+With ENCRYPT, pass `--encrypt' to chezmoi."
   (let ((failures nil))
     (dolist (file (dired-get-marked-files))
       (let ((result (chezmoi--run-command
                      (chezmoi--command-line
-                      (concat "add " (shell-quote-argument file))))))
+                      (concat command " "
+                              (if encrypt "--encrypt " "")
+                              (shell-quote-argument file))))))
         (unless (eql 0 (chezmoi--command-result-status result))
           (push (cons file (string-trim
                             (chezmoi--command-result-output result)))
                 failures))))
     (when failures
-      (let ((b (get-buffer-create "*chezmoi-dired-add*")))
-        (with-current-buffer b
-          (erase-buffer)
-          (dolist (failure (nreverse failures))
-            (insert (format "%s:\n%s\n" (car failure) (cdr failure)))))
-        (display-buffer b)
-        (message "chezmoi add failed for %d file(s); see %s"
-                 (length failures) (buffer-name b))))))
+      (chezmoi-dired--report-failures command failures))))
+
+;;;###autoload
+(defun chezmoi-dired-add-marked-files (&optional encrypt)
+  "Add files marked in Dired to source state.
+With a prefix argument ENCRYPT, pass `--encrypt' to chezmoi."
+  (interactive "P")
+  (chezmoi-dired--modify-marked "add" encrypt))
+
+;;;###autoload
+(defun chezmoi-dired-re-add-marked-files ()
+  "Re-add files marked in Dired to source state."
+  (interactive)
+  (chezmoi-dired--modify-marked "re-add"))
 
 ;;;###autoload
 (defun chezmoi-dired-forget-marked-files ()
