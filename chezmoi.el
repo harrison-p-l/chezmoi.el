@@ -413,6 +413,25 @@ completion UI, Corfu, and Company (through `company-capf')."
       (font-lock-remove-keywords nil (chezmoi-font-lock-keywords))
       (font-lock-ensure (point-min) (point-max)))))
 
+(defvar chezmoi--source-dir nil
+  "Cached chezmoi source directory used by `chezmoi--mode-from-path'.")
+
+(defun chezmoi--source-dir ()
+  "Return the chezmoi source directory, caching the result."
+  (or chezmoi--source-dir
+      (setq chezmoi--source-dir
+            (file-name-as-directory
+             (string-trim (car (chezmoi--dispatch "source-path")))))))
+
+(defun chezmoi--mode-from-path ()
+  "Enable `chezmoi-mode' in buffers visiting files in the chezmoi source dir."
+  (when (and buffer-file-name
+             (file-in-directory-p buffer-file-name (chezmoi--source-dir))
+             (not chezmoi-mode))
+    (chezmoi-mode t)))
+
+(add-hook 'find-file-hook #'chezmoi--mode-from-path)
+
 (provide 'chezmoi)
 
 ;;; chezmoi.el ends here
