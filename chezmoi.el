@@ -394,7 +394,8 @@ completion UI, Corfu, and Company (through `company-capf')."
   :group 'chezmoi
   (if chezmoi-mode
       (progn
-	(unless (chezmoi-changed-p (buffer-file-name))
+	(when (or chezmoi-mode-overwrite-destination
+                  (not (chezmoi-changed-p (buffer-file-name))))
 	  (add-hook 'after-save-hook #'chezmoi-write 0 t))
 	(when (chezmoi--template-file-p (buffer-file-name))
 	  (add-hook 'after-change-functions #'chezmoi-template--after-change nil 1)
