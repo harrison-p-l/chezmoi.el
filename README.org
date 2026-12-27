@@ -57,6 +57,12 @@ The recording above demonstrates editing a chezmoi template with source file on 
 (setq-default chezmoi-template-display-p nil) ;; Don't display template values by default.
   #+end_src
 
+  When point is on a template, it shows the template's text so you can edit it, and its value again once point leaves, like [[https://github.com/awth13/org-appear][org-appear]]. Only templates you change are run through chezmoi again. To always show values, even under point:
+
+  #+begin_src emacs-lisp :noweb yes
+(setq chezmoi-template-reveal-at-point nil)
+  #+end_src
+
 * Integrations
 
 ** Ediff: Comparing source and target states
@@ -101,7 +107,7 @@ The process starts on demand and is replaced automatically if it exits. Customiz
 
 ** Evil
 
-   Integrate with evil mode by toggling  template display when entering insert mode.
+   Integrate with evil mode by toggling  template display when entering insert mode. This is not needed while ~chezmoi-template-reveal-at-point~ is on (the default), since the template under point already shows its text.
 
    #+begin_src emacs-lisp :noweb yes
 (defun chezmoi--evil-insert-state-enter ()
