@@ -71,6 +71,8 @@ The recording above demonstrates editing a chezmoi template with source file on 
 
    Emacs has a lovely package called ~ediff~ for comparing differences between files which is perfect for when the source and target states get out of sync. Quickly resolve inconsistencies between source and target states using ~chezmoi-ediff~. Or view the raw diff using ~chezmoi-diff~ if you prefer. Pipe this into your own diff workflow using ~(chezmoi-diff 1)~ to give raw diff input to some other diff management tool.
 
+   For a three-way merge, ~chezmoi-ediff-merge~ merges the source and target with the source as last committed in git. Quitting ediff saves the merge into the source file. A template is shown rendered, so copy the changes you want into the template yourself.
+
 
 ** Completion (Company, Corfu, and the default UI)
 

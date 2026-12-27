@@ -108,6 +108,94 @@ N, BUF-TYPE, CTRL-BUF, START, and END are all passed to `ediff'."
   "Remove the `ediff-get-region-contents' override when ediff quits."
   (advice-remove 'ediff-get-region-contents #'chezmoi-ediff--ediff-get-region-contents))
 
+(defun chezmoi-ediff--rendered-buffer (name template)
+  "Return a new buffer called NAME holding TEMPLATE rendered by chezmoi."
+  (let ((buffer (generate-new-buffer name)))
+    (with-current-buffer buffer
+      (insert (chezmoi-template-execute template))
+      (set-buffer-modified-p nil))
+    buffer))
+
+(defun chezmoi-ediff--file-string (file)
+  "Return the contents of FILE as a string."
+  (with-temp-buffer
+    (insert-file-contents file)
+    (buffer-string)))
+
+(defun chezmoi-ediff--ancestor (source-file)
+  "Return SOURCE-FILE as committed at git HEAD, or nil if it is not committed."
+  (let ((default-directory (file-name-directory source-file)))
+    (with-temp-buffer
+      (when (eql 0 (call-process "git" nil '(t nil) nil "show"
+                                 (concat "HEAD:./" (file-name-nondirectory source-file))))
+        (buffer-string)))))
+
+(defun chezmoi-ediff--merge-buffers (source-file target-file)
+  "Return the buffers to merge for SOURCE-FILE and TARGET-FILE.
+The list holds the source, the target and the ancestor, or nil in place
+of the ancestor if SOURCE-FILE is not committed.  A template's source
+and ancestor are rendered, so all three compare as target contents."
+  (let* ((name (file-name-nondirectory source-file))
+         (template (chezmoi--template-file-p source-file))
+         (ancestor (chezmoi-ediff--ancestor source-file)))
+    (list (if template
+              (chezmoi-ediff--rendered-buffer
+               (format "*chezmoi rendered %s*" name)
+               (chezmoi-ediff--file-string source-file))
+            (find-file-noselect source-file))
+          (find-file-noselect target-file)
+          (when ancestor
+            (let ((buffer (generate-new-buffer
+                           (format "*chezmoi ancestor %s*" name))))
+              (with-current-buffer buffer
+                (insert (if template
+                            (chezmoi-template-execute ancestor)
+                          ancestor))
+                (set-buffer-modified-p nil))
+              buffer)))))
+
+;;;###autoload
+(defun chezmoi-ediff-merge (file)
+  "Merge the source and target of FILE with their git ancestor in `ediff'.
+FILE may be a target or a source file.  The ancestor is the source file
+as committed at git HEAD; without one, this is a two-way merge.
+
+For a normal file, quitting ediff offers to save the merge into the
+source file.  A template's source is shown rendered, so its merge
+cannot be saved back to the template: copy the changes you want into
+the template yourself.  Encrypted files are not supported; use
+`chezmoi-ediff' for those.  Does not run =chezmoi merge=."
+  (interactive
+   (list (or (buffer-file-name)
+             (chezmoi--completing-read "Select a dotfile to merge: "
+                                       (chezmoi-changed-files)
+                                       'project-file))))
+  (let* ((target (chezmoi-target-file-p file))
+         (source-file (if target (chezmoi-source-file file) file))
+         (target-file (if target file (chezmoi-target-file file))))
+    (unless (and source-file target-file)
+      (user-error "Could not find source and target files for %s" file))
+    (when (string-match-p "encrypted_" (file-name-nondirectory source-file))
+      (user-error "Use `chezmoi-ediff' for encrypted files"))
+    (let* ((buffers (chezmoi-ediff--merge-buffers source-file target-file))
+           (source (nth 0 buffers))
+           (ancestor (nth 2 buffers))
+           (merge-file (unless (chezmoi--template-file-p source-file) source-file))
+           (cleanup (lambda ()
+                      (dolist (buffer (list ancestor
+                                            (unless merge-file source)))
+                        (when (buffer-live-p buffer)
+                          (kill-buffer buffer)))))
+           (hooks (list (lambda ()
+                          (when merge-file
+                            (setq-local ediff-autostore-merges t))
+                          (add-hook 'ediff-quit-hook cleanup nil t)))))
+      (if ancestor
+          (ediff-merge-buffers-with-ancestor
+           source (nth 1 buffers) ancestor hooks nil merge-file)
+        (message "%s is not committed; merging without an ancestor" source-file)
+        (ediff-merge-buffers source (nth 1 buffers) hooks nil merge-file)))))
+
 ;;;###autoload
 (defun chezmoi-ediff (file)
   "Choose a FILE to merge with its source using `ediff'.

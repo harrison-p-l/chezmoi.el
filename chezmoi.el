@@ -45,6 +45,7 @@
 
 ;; Let these commands work for a plain `require' without generated autoloads.
 (autoload 'chezmoi-ediff "chezmoi-ediff" nil t)
+(autoload 'chezmoi-ediff-merge "chezmoi-ediff" nil t)
 (autoload 'chezmoi-dired-add-marked-files "chezmoi-dired" nil t)
 (autoload 'chezmoi-dired-forget-marked-files "chezmoi-dired" nil t)
 
