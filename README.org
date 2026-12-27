@@ -63,6 +63,8 @@ The recording above demonstrates editing a chezmoi template with source file on 
 (setq chezmoi-template-reveal-at-point nil)
   #+end_src
 
+  ~chezmoi-ediff~ shows a template's values inline. To instead compare its rendered value, the target and the template source side by side with ~ediff3~, set ~chezmoi-ediff-template-use-ediff3~ to ~t~.
+
 * Integrations
 
 ** Ediff: Comparing source and target states
