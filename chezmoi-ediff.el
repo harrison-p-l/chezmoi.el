@@ -38,6 +38,13 @@
   :type '(boolean)
   :group 'chezmoi)
 
+(defcustom chezmoi-ediff-template-use-ediff3 nil
+  "Use `ediff3' for template files to show the rendered value.
+When nil, template values are shown inline via an `ediff-get-region-contents'
+override, which is the default."
+  :type '(boolean)
+  :group 'chezmoi)
+
 (defvar-local chezmoi-ediff--source-file nil
   "Current ediff source-file.")
 
@@ -117,11 +124,20 @@ Note: Does not run =chezmoi merge=."
 				   (chezmoi-changed-files)
 				   'project-file)))
   (let* ((source-file (chezmoi-find file)))
-    (advice-add 'ediff-get-region-contents :override #'chezmoi-ediff--ediff-get-region-contents)
-    (setq chezmoi-ediff--source-file source-file)
-    (chezmoi-ediff--ediff-files source-file file)
-    (add-hook 'ediff-cleanup-hook #'chezmoi-ediff--ediff-cleanup-hook nil t)
-    (add-hook 'ediff-quit-hook #'chezmoi-ediff--ediff-quit-hook nil t)))
+    (if (and chezmoi-ediff-template-use-ediff3
+             (chezmoi--template-file-p source-file))
+        (let ((temp (make-temp-file (file-name-nondirectory file))))
+          (with-temp-file temp
+            (insert (chezmoi-template-execute
+                     (with-temp-buffer
+                       (insert-file-contents source-file)
+                       (buffer-string)))))
+          (ediff3 temp file source-file))
+      (advice-add 'ediff-get-region-contents :override #'chezmoi-ediff--ediff-get-region-contents)
+      (setq chezmoi-ediff--source-file source-file)
+      (chezmoi-ediff--ediff-files source-file file)
+      (add-hook 'ediff-cleanup-hook #'chezmoi-ediff--ediff-cleanup-hook nil t)
+      (add-hook 'ediff-quit-hook #'chezmoi-ediff--ediff-quit-hook nil t))))
 
 (provide 'chezmoi-ediff)
 ;;; chezmoi-ediff.el ends here
