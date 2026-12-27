@@ -38,6 +38,37 @@
   :type '(boolean)
   :group 'chezmoi)
 
+(defcustom chezmoi-ediff-template-use-ediff3 nil
+  "Whether `chezmoi-ediff' compares templates three ways.
+When non-nil, a template's rendered value, the target and the template
+source are compared side by side with `ediff3'.  When nil, template values
+are rendered inline in a two-way `ediff', which is the default."
+  :type '(boolean)
+  :group 'chezmoi)
+
+(defun chezmoi-ediff--ediff3-template (source-file file)
+  "Compare template SOURCE-FILE with target FILE using `ediff3'.
+The buffers are the rendered template, FILE and SOURCE-FILE.  The
+rendered template lives in a temporary buffer that is killed when
+ediff quits."
+  (let* ((source (find-file-noselect source-file))
+         (rendered (generate-new-buffer
+                    (format "*chezmoi rendered %s*"
+                            (file-name-nondirectory source-file)))))
+    (with-current-buffer rendered
+      (insert (chezmoi-template-execute
+               (with-current-buffer source
+                 (buffer-substring-no-properties (point-min) (point-max)))))
+      (set-buffer-modified-p nil))
+    (ediff-buffers3
+     rendered (find-file-noselect file) source
+     (list (lambda ()
+             (add-hook 'ediff-quit-hook
+                       (lambda ()
+                         (when (buffer-live-p rendered)
+                           (kill-buffer rendered)))
+                       nil t))))))
+
 (defvar-local chezmoi-ediff--source-file nil
   "Current ediff source-file.")
 
@@ -205,11 +236,16 @@ Note: Does not run =chezmoi merge=."
 				   (chezmoi-changed-files)
 				   'project-file)))
   (let* ((source-file (chezmoi-find file)))
-    (advice-add 'ediff-get-region-contents :override #'chezmoi-ediff--ediff-get-region-contents)
-    (setq chezmoi-ediff--source-file source-file)
-    (chezmoi-ediff--ediff-files source-file file)
-    (add-hook 'ediff-cleanup-hook #'chezmoi-ediff--ediff-cleanup-hook nil t)
-    (add-hook 'ediff-quit-hook #'chezmoi-ediff--ediff-quit-hook nil t)))
+    (if (and chezmoi-ediff-template-use-ediff3
+             (chezmoi--template-file-p source-file)
+             (not (string-match-p "encrypted_"
+                                  (file-name-nondirectory source-file))))
+        (chezmoi-ediff--ediff3-template source-file file)
+      (advice-add 'ediff-get-region-contents :override #'chezmoi-ediff--ediff-get-region-contents)
+      (setq chezmoi-ediff--source-file source-file)
+      (chezmoi-ediff--ediff-files source-file file)
+      (add-hook 'ediff-cleanup-hook #'chezmoi-ediff--ediff-cleanup-hook nil t)
+      (add-hook 'ediff-quit-hook #'chezmoi-ediff--ediff-quit-hook nil t))))
 
 (provide 'chezmoi-ediff)
 ;;; chezmoi-ediff.el ends here
