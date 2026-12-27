@@ -76,6 +76,10 @@ The recording above demonstrates editing a chezmoi template with source file on 
 
    The old ~chezmoi-company~ and ~chezmoi-cape~ extensions are obsolete. Remove them from your config.
 
+** Merge tool
+
+   To use chezmoi's own merge tool instead of ediff, run ~chezmoi-merge~ on one file or ~chezmoi-merge-all~ on every changed file. These run =chezmoi merge= in the background, so set chezmoi's =merge.command= to a graphical tool such as meld; the default, vimdiff, needs a terminal. Output and errors go to the =*chezmoi-merge*= buffer, and ~chezmoi-merge-quit~ stops any merges still running.
+
 ** Dired
 
    In a Dired buffer, add files to chezmoi by either moving to the file or marking some and calling ~chezmoi-dired-add-marked-files~. Remove them from chezmoi the same way with ~chezmoi-dired-forget-marked-files~.

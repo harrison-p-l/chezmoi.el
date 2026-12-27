@@ -280,38 +280,63 @@ Return the list of added files, or nil if =chezmoi add= failed."
 		 (string-join files ", "))
 	nil))))
 
+;; `chezmoi-merge' runs chezmoi's own merge tool (=merge.command=), which
+;; defaults to vimdiff.  A terminal tool cannot run without a terminal, so
+;; these commands need a graphical tool such as meld.
+
 (defvar chezmoi--merge-procs nil
   "List of active chezmoi merge processes.")
 
+(defun chezmoi--merge-sentinel (process _event)
+  "Forget PROCESS once it exits and report a failed merge."
+  (unless (process-live-p process)
+    (setq chezmoi--merge-procs (delq process chezmoi--merge-procs))
+    (when (and (eq (process-status process) 'exit)
+               (not (zerop (process-exit-status process))))
+      (message "chezmoi %s failed; see the %s buffer"
+               (process-get process 'chezmoi-args)
+               (buffer-name (process-buffer process))))))
+
+(defun chezmoi--merge-start (args)
+  "Start =chezmoi ARGS= asynchronously and track the process.
+ARGS is a shell string.  Output goes to the *chezmoi-merge* buffer."
+  (let* ((buffer (get-buffer-create "*chezmoi-merge*"))
+         (process (chezmoi--locally
+                   (start-process-shell-command
+                    "chezmoi-merge" buffer (chezmoi--command-line args)))))
+    (process-put process 'chezmoi-args args)
+    (set-process-sentinel process #'chezmoi--merge-sentinel)
+    (push process chezmoi--merge-procs)
+    process))
+
 ;;;###autoload
 (defun chezmoi-merge (file)
-  "Run `chezmoi merge' on FILE.
-Requires chezmoi to be configured with an external merge tool."
+  "Run =chezmoi merge= on target FILE with chezmoi's merge tool.
+The tool is chezmoi's =merge.command=, which must be a graphical
+program such as meld.  Use `chezmoi-ediff' to merge inside Emacs."
   (interactive
    (list (chezmoi--completing-read "Select a dotfile to merge: "
                                    (chezmoi-changed-files)
                                    'project-file)))
-  (when (file-exists-p file)
-    (push (start-process-shell-command
-           "chezmoi" nil
-           (format "%s merge %s"
-                   chezmoi-command (shell-quote-argument file)))
-          chezmoi--merge-procs)))
+  (let ((file (expand-file-name file)))
+    (unless (file-exists-p file)
+      (user-error "No such file: %s" file))
+    (chezmoi--merge-start (concat "merge " (shell-quote-argument file)))))
 
 ;;;###autoload
 (defun chezmoi-merge-all ()
-  "Run `chezmoi merge-all'."
+  "Run =chezmoi merge-all= with chezmoi's merge tool.
+See `chezmoi-merge' for the merge tool it needs."
   (interactive)
-  (push (start-process-shell-command
-         "chezmoi" nil (format "%s merge-all" chezmoi-command))
-        chezmoi--merge-procs))
+  (chezmoi--merge-start "merge-all"))
 
 ;;;###autoload
 (defun chezmoi-merge-quit ()
   "Kill all chezmoi merge processes started by `chezmoi-merge'."
   (interactive)
   (dolist (process chezmoi--merge-procs)
-    (kill-process process))
+    (when (process-live-p process)
+      (kill-process process)))
   (setq chezmoi--merge-procs nil))
 
 (defun chezmoi--completing-read (prompt choices category)
