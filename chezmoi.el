@@ -111,6 +111,28 @@ If ARG is non-nil, switch to the diff-buffer."
       (whitespace-mode 0))
     b))
 
+;;;###autoload
+(defun chezmoi-status (&optional arg)
+  "View output of =chezmoi status= in a status-buffer.
+Switch to the status-buffer unless ARG is non-nil.  Press g in the
+buffer to refresh it."
+  (interactive)
+  (let ((b (get-buffer-create "*chezmoi-status*")))
+    (with-current-buffer b
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert
+         (chezmoi--locally
+          (chezmoi--command-result-output
+           (chezmoi--run-command (chezmoi--command-line "status"))))))
+      (goto-char (point-min))
+      (special-mode)
+      (setq-local revert-buffer-function
+                  (lambda (&rest _) (chezmoi-status t))))
+    (unless arg
+      (switch-to-buffer b))
+    b))
+
 (defun chezmoi-changed-files ()
   "Use chezmoi status to return the files that have changed."
   (let ((lines (split-string

@@ -33,6 +33,8 @@ The recording above demonstrates editing a chezmoi template with source file on 
 
   Quickly jump to the corresponding target file or source file using ~chezmoi-open-other~.
 
+  See which files differ between source and target with ~chezmoi-status~, which shows =chezmoi status= in a buffer. Press ~g~ there to refresh it.
+
   Start managing a new file with ~chezmoi-add~. Interactively it prompts for a file, defaulting to the current buffer's file. From Lisp it also accepts a list of files, e.g. =(chezmoi-add '("~/.bashrc" "~/.gitconfig"))=.
 
 * Functions
