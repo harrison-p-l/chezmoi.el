@@ -388,6 +388,20 @@ completion UI, Corfu, and Company (through `company-capf')."
        (or (string-suffix-p ".tmpl" file)
            (string-match-p "/\\.chezmoitemplates/" file))))
 
+(defcustom chezmoi-mode-overwrite-destination nil
+  "Whether saving a source buffer overwrites a target changed outside Emacs.
+When nil, `chezmoi-mode' only syncs the target on save if the target was
+unchanged when the mode was enabled, so edits made to the target elsewhere
+are never lost.  When non-nil, saving always runs =chezmoi apply --force=
+on the target, discarding any such edits."
+  :type '(boolean)
+  :group 'chezmoi)
+
+(defun chezmoi--write-after-save ()
+  "Sync the current buffer's target after saving it.
+Force the write when `chezmoi-mode-overwrite-destination' is non-nil."
+  (chezmoi-write (buffer-file-name) chezmoi-mode-overwrite-destination))
+
 ;;;###autoload
 (define-minor-mode chezmoi-mode
   "Chezmoi mode for source files."
@@ -396,7 +410,7 @@ completion UI, Corfu, and Company (through `company-capf')."
       (progn
 	(when (or chezmoi-mode-overwrite-destination
                   (not (chezmoi-changed-p (buffer-file-name))))
-	  (add-hook 'after-save-hook #'chezmoi-write 0 t))
+	  (add-hook 'after-save-hook #'chezmoi--write-after-save 0 t))
 	(when (chezmoi--template-file-p (buffer-file-name))
 	  (add-hook 'after-change-functions #'chezmoi-template--after-change nil 1)
 	  (add-hook 'completion-at-point-functions #'chezmoi-capf nil t)
@@ -407,7 +421,7 @@ completion UI, Corfu, and Company (through `company-capf')."
     (progn
       (chezmoi-template-buffer-display nil)
 
-      (remove-hook 'after-save-hook #'chezmoi-write t)
+      (remove-hook 'after-save-hook #'chezmoi--write-after-save t)
       (remove-hook 'after-change-functions #'chezmoi-template--after-change t)
       (remove-hook 'completion-at-point-functions #'chezmoi-capf t)
 
