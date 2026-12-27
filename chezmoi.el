@@ -112,10 +112,11 @@ If ARG is non-nil, switch to the diff-buffer."
     b))
 
 ;;;###autoload
-(defun chezmoi-status (arg)
-  "View output of `chezmoi status' in a status-buffer.
-If ARG is non-nil, switch to the status-buffer."
-  (interactive "i")
+(defun chezmoi-status (&optional arg)
+  "View output of =chezmoi status= in a status-buffer.
+Switch to the status-buffer unless ARG is non-nil.  Press g in the
+buffer to refresh it."
+  (interactive)
   (let ((b (get-buffer-create "*chezmoi-status*")))
     (with-current-buffer b
       (let ((inhibit-read-only t))
@@ -124,9 +125,10 @@ If ARG is non-nil, switch to the status-buffer."
          (chezmoi--locally
           (chezmoi--command-result-output
            (chezmoi--run-command (chezmoi--command-line "status"))))))
-      (diff-mode)
-      (read-only-mode 1)
-      (whitespace-mode 0))
+      (goto-char (point-min))
+      (special-mode)
+      (setq-local revert-buffer-function
+                  (lambda (&rest _) (chezmoi-status t))))
     (unless arg
       (switch-to-buffer b))
     b))

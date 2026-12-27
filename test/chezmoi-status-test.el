@@ -24,7 +24,20 @@
       (chezmoi-status t))
     (with-current-buffer "*chezmoi-status*"
       (should (equal (buffer-string) " M dot_foo\n"))
-      (should buffer-read-only))))
+      (should buffer-read-only)
+      (should (derived-mode-p 'special-mode)))))
+
+(ert-deftest chezmoi-status-revert-refreshes ()
+  "Reverting the status buffer runs chezmoi status again."
+  (let* ((output " M dot_foo\n")
+         (chezmoi-command-runner
+          (lambda (_command)
+            (make-chezmoi--command-result :status 0 :output output))))
+    (chezmoi-status t)
+    (setq output "MM dot_bar\n")
+    (with-current-buffer "*chezmoi-status*"
+      (revert-buffer)
+      (should (equal (buffer-string) "MM dot_bar\n")))))
 
 (provide 'chezmoi-status-test)
 ;;; chezmoi-status-test.el ends here
